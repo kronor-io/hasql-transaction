@@ -4,6 +4,7 @@ import Hasql.Session
 import Hasql.Transaction.Config
 import Hasql.Transaction.Private.Prelude
 import Hasql.Transaction.Private.Statements qualified as Statements
+import qualified System.Random
 
 {-
 We may want to
@@ -12,11 +13,18 @@ error is seen.
 -}
 inRetryingTransaction :: IsolationLevel -> Mode -> Bool -> Session (a, Bool) -> Session a
 inRetryingTransaction level mode retryOnError session =
-  fix $ \retry -> do
+  (fix $ \retry attempt -> do
     attemptRes <- tryTransaction level mode retryOnError session
     case attemptRes of
       Just a -> return a
-      Nothing -> retry
+      Nothing -> do
+        -- immediately retrying is not a good idea, because it may cause a
+        -- thundering herd problem.  Instead, we wait a random amount of time
+        -- before retrying.
+        delay <- liftIO $ System.Random.randomRIO (3000, attempt * 3)
+        liftIO $ threadDelay (min 30000 delay)
+        retry delay
+    ) 0
 
 tryTransaction :: IsolationLevel -> Mode -> Bool -> Session (a, Bool) -> Session (Maybe a)
 tryTransaction level mode retryOnError body = do

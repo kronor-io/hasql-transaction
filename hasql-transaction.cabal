@@ -98,6 +98,7 @@ library
     hasql >=1.9 && <1.10,
     mtl >=2.2 && <3,
     transformers >=0.5 && <0.7,
+    random >= 1.2 && < 1.4
 
 test-suite conflicts-test
   import: test
